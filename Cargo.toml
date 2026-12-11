@@ -6,3 +6,25 @@ edition = "2024"
 [dependencies]
 actix-web = "4"
 tokio = {version = "1", features = ["macros", "rt-multi-thread"]}
+
+[dev-dependencies]
+reqwest = "0.13.5"
+
+# 一个rust crate 只能有一个Lib 其中可以划分多个mod 这个lib如果不显示命名，默认为zero2prod
+# 可以通过workspace 组合多个crate 每个crate 拥有自己的lib 从而组织出一个多lib的大型Rust工程
+# lib 本质是一个经过编译但没有经过链接，可以被其他需要被链接成一个可执行文件的工程引入并使用其中
+# 定义的函数和结构的工具集
+# 而 二进制crate 比如 main.rs 或者 src/bin/目录下的rs文件 在cargo 工程的定义下均为 二进制crate
+# 二进制crate 因其编译的目标产物是可执行文件，其中的符号以及内存位置已经被分配，因而不具备再次被链接
+# 被其他二进制文件引用的作用
+[lib]
+path = "src/lib.rs"
+
+# 这里定义了本crate的二进制 crate的路径以及名称,
+# 可以定义多个，同时每个二进制crate内部的公有函数和结构体不可被外部引用， 每个二进制bin 都可以有一个main 入口函数
+[[bin]]
+path = "src/main.rs"
+name = "zero2prod"
+[[bin]]
+path = "src/bin/test_bin.rs"
+name = "test_bin"

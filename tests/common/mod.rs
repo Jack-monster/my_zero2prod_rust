@@ -1,0 +1,49 @@
+use std::net::TcpListener;
+
+/// 启动一个跑在随机端口上的服务实例，测试结束随进程退出一起回收。
+pub struct TestApp {
+    pub address: String,
+}
+
+impl TestApp {
+    pub fn spawn() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
+        let port = listener.local_addr().unwrap().port();
+        let server = zero2prod::run(listener).expect("Failed to bind address");
+
+        // 服务跑在独立线程里的 actix System 上，不受测试自身 runtime 影响
+        std::thread::spawn(move || {
+            let system = actix_web::rt::System::new();
+            system.block_on(server).expect("Server did not run");
+        });
+
+        TestApp {
+            address: format!("http://127.0.0.1:{}", port),
+        }
+    }
+
+    /// 拼接完整 URL，例如 `app.url("/health_check")`
+    pub fn url(&self, path: &str) -> String {
+        format!("{}{}", self.address, path)
+    }
+}
+
+/// 按需逐条调用，避免 `cargo test` 对每个用例都报 unused 警告
+#[allow(dead_code)]
+pub async fn send_get(url: &str) -> reqwest::Response {
+    reqwest::Client::new()
+        .get(url)
+        .send()
+        .await
+        .expect("Failed to execute request")
+}
+
+#[allow(dead_code)]
+pub fn assert_status(response: &reqwest::Response, expected: u16) {
+    assert_eq!(
+        response.status().as_u16(),
+        expected,
+        "unexpected status: {:?}",
+        response
+    );
+}
