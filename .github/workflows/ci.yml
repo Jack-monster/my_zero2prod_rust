@@ -1,6 +1,6 @@
-name: Rust CI (Chapter 1)
+name: Rust CI（第 1 章）
 
-# Trigger: run the full check suite on every push / PR into main (trunk-based development)
+# 触发规则：向 main 分支推送、或提交到 main 的 PR 时，运行完整的检查套件（对应 trunk-based 开发）
 on:
   push:
     branches: [ main ]
@@ -11,51 +11,60 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # 核心检查 Job：格式化、静态检查、单元测试、依赖漏洞扫描
   base-checks:
-    name: Base checks (fmt / clippy / test / audit)
+    name: 基础检查（fmt / clippy / test / audit）
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: 1. 检出项目代码
+        uses: actions/checkout@v5
 
-      - name: Install stable toolchain with rustfmt and clippy
+      - name: 2. 安装 Rust 稳定版工具链（含 rustfmt、clippy）
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
 
-      - name: Cache cargo registry and target directory
+      - name: 3. 缓存 cargo 注册表与 target 编译目录
         uses: Swatinem/rust-cache@v2
 
-      - name: Check formatting
+      # 只检查不修改，格式不合规直接失败
+      - name: 4. 代码格式化检查
         run: cargo fmt --all -- --check
 
-      - name: Lint with clippy
+      # 把所有 clippy 警告当成错误处理
+      - name: 5. Clippy 静态代码检查
         run: cargo clippy --all-targets --all-features -- -D warnings
 
-      - name: Run tests
+      - name: 6. 运行全部测试
         run: cargo test --verbose
 
-      - name: Install cargo-audit (prebuilt binary)
+      # 下载预编译二进制，比 cargo install 快很多
+      - name: 7. 安装 cargo-audit
         uses: taiki-e/install-action@cargo-audit
-      - name: Security audit of dependencies
+
+      # 对照 RustSec 漏洞库检查第三方依赖
+      - name: 8. 第三方依赖安全漏洞扫描
         run: cargo audit
 
+  # 可选 Job：测试覆盖率统计（依赖基础检查通过）
   coverage:
-    name: Code coverage
+    name: 测试覆盖率统计
     runs-on: ubuntu-latest
     needs: base-checks
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: 1. 检出项目代码
+        uses: actions/checkout@v5
 
-      - name: Install nightly toolchain
+      # tarpaulin 需要 nightly 工具链，且仅支持 Linux x86_64
+      - name: 2. 安装 Rust nightly 工具链
         uses: dtolnay/rust-toolchain@nightly
 
-      - name: Cache cargo registry and target directory
+      - name: 3. 缓存 cargo 注册表与 target 编译目录
         uses: Swatinem/rust-cache@v2
 
-      - name: Install cargo-tarpaulin
+      - name: 4. 安装 cargo-tarpaulin
         uses: taiki-e/install-action@cargo-tarpaulin
 
-      - name: Compute coverage (business code only)
+      # --ignore-tests：只统计业务代码，不把测试代码算入覆盖率
+      - name: 5. 计算业务代码测试覆盖率
         run: cargo tarpaulin --ignore-tests
