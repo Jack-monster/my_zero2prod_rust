@@ -8,7 +8,9 @@ pub struct Subscription {
     pub email: String,
 }
 
+#[tracing::instrument(skip_all)]
 pub async fn subscribe(form: web::Json<Subscription>, database: web::Data<PgPool>) -> HttpResponse {
+    tracing::debug!("开始处理订阅请求");
     let result = sqlx::query!(
         "INSERT INTO subscription (id, email, name, subscribed_at)
          VALUES (gen_random_uuid(), $1, $2, now())
@@ -20,9 +22,13 @@ pub async fn subscribe(form: web::Json<Subscription>, database: web::Data<PgPool
     .await;
 
     match result {
-        Ok(_) => HttpResponse::Ok().finish(),
+        Ok(res) => {
+            let inserted = res.rows_affected() == 1;
+            tracing::info!(inserted, "订阅操作执行完成");
+            HttpResponse::Ok().finish()
+        }
         Err(error) => {
-            eprintln!("Failed to save subscription: {error}");
+            tracing::error!(%error, "新增数据失败");
             HttpResponse::InternalServerError().finish()
         }
     }

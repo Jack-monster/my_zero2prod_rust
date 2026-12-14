@@ -8,6 +8,7 @@ pub fn run(listener: TcpListener, database: PgPool) -> Result<Server, std::io::E
     let database = web::Data::new(database);
     let server = HttpServer::new(move || {
         App::new()
+            .wrap(tracing_actix_web::TracingLogger::default())
             .app_data(database.clone())
             .route("/", web::get().to(greet))
             .route("/health_check", web::get().to(health_check))

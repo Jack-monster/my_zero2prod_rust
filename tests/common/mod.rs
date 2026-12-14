@@ -1,7 +1,22 @@
 use std::net::TcpListener;
+use std::sync::Once;
 
 use sqlx::PgPool;
 use zero2prod::configuration::get_configuration;
+
+fn init_test_tracing() {
+    static INIT: Once = Once::new();
+    INIT.call_once(|| {
+        let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+            .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+
+        tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_test_writer()
+            .with_span_events(tracing_subscriber::fmt::format::FmtSpan::CLOSE)
+            .init();
+    });
+}
 
 /// 启动一个跑在随机端口上的服务实例，测试结束随进程退出一起回收。
 pub struct TestApp {
@@ -17,8 +32,10 @@ impl TestApp {
     }
 
     pub fn spawn_with_database(database: PgPool) -> Self {
+        init_test_tracing();
         let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
         let port = listener.local_addr().unwrap().port();
+        tracing::debug!(port, "启动集成测试服务");
         let server = zero2prod::startup::run(listener, database).expect("Failed to bind address");
 
         // 服务跑在独立线程里的 actix System 上，不受测试自身 runtime 影响

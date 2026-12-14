@@ -8,6 +8,10 @@ actix-web = "4"
 serde = { version = "1", features = ["derive"] }
 tokio = {version = "1", features = ["macros", "rt-multi-thread"]}
 config = { version = "0.15.27", default-features = false, features = ["yaml"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter","json"] }
+tracing-actix-web = "0.7.26"
+tracing-appender = "0.2.5"
 
 [dependencies.sqlx]
 version = "0"

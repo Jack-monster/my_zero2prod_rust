@@ -1,3 +1,4 @@
 fn main() {
-    print!("hello!")
+    let _guard = zero2prod::telemetry::init_telemetry();
+    tracing::info!("hello!");
 }
