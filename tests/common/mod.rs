@@ -1,5 +1,8 @@
 use std::net::TcpListener;
 
+use sqlx::PgPool;
+use zero2prod::configuration::get_configuration;
+
 /// 启动一个跑在随机端口上的服务实例，测试结束随进程退出一起回收。
 pub struct TestApp {
     pub address: String,
@@ -7,9 +10,16 @@ pub struct TestApp {
 
 impl TestApp {
     pub fn spawn() -> Self {
+        let configuration = get_configuration().expect("Failed to read configuration");
+        let database = PgPool::connect_lazy(&configuration.database.connection_string())
+            .expect("Invalid database configuration");
+        Self::spawn_with_database(database)
+    }
+
+    pub fn spawn_with_database(database: PgPool) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
         let port = listener.local_addr().unwrap().port();
-        let server = zero2prod::startup::run(listener).expect("Failed to bind address");
+        let server = zero2prod::startup::run(listener, database).expect("Failed to bind address");
 
         // 服务跑在独立线程里的 actix System 上，不受测试自身 runtime 影响
         std::thread::spawn(move || {

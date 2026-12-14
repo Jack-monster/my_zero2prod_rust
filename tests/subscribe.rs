@@ -1,8 +1,7 @@
 mod common;
 
 use common::{TestApp, assert_status, send_post_json, send_post_raw};
-use sqlx::{Connection, PgConnection};
-use zero2prod::configuration::get_configuration;
+use sqlx::PgPool;
 use zero2prod::routes::Subscription;
 
 fn valid_subscription() -> Subscription {
@@ -12,24 +11,24 @@ fn valid_subscription() -> Subscription {
     }
 }
 
-#[tokio::test]
-async fn subscribe_returns_200_for_valid_form_data() {
-    let app = TestApp::spawn();
-    let configuration = get_configuration().expect("Failed to read configuration");
-    let connect_string = configuration.database.connection_string();
-    let mut connection = PgConnection::connect(&connect_string)
-        .await
-        .expect("Failed to connect to Postgres");
-    let saved = sqlx::query!("SELECT email, name FROM subscription")
-        .fetch_one(&mut connection)
-        .await
-        .expect("Failed to fetch saved subscription");
-    assert_eq!(saved.name, "le guin");
-    assert_eq!(saved.email, "ursula_le_guin@gmail.com");
-
-    let response = send_post_json(&app.url("/subscriptions"), &valid_subscription()).await;
-
+// sqlx:test 会读取.env 以及migration 中的迁移脚本， 创建一个测试数据库 并提供连接池
+// 测试成功则会删除这个数据库 ,失败会保留进行排查
+#[sqlx::test]
+async fn subscribe_returns_200_for_valid_form_data(database: PgPool) {
+    let app = TestApp::spawn_with_database(database.clone());
+    let subscription = valid_subscription();
+    let response = send_post_json(&app.url("/subscriptions"), &subscription).await;
     assert_status(&response, 200);
+
+    let saved = sqlx::query!(
+        "SELECT email, name FROM subscription WHERE email = $1",
+        subscription.email,
+    )
+    .fetch_one(&database)
+    .await
+    .expect("Failed to fetch saved subscription");
+    assert_eq!(saved.name, subscription.name);
+    assert_eq!(saved.email, subscription.email);
 }
 
 #[tokio::test]

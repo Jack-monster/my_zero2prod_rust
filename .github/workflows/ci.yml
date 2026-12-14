@@ -9,6 +9,7 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/newsletter
 
 jobs:
   # 核心检查 Job：格式化、静态检查、单元测试、依赖漏洞扫描
@@ -44,6 +45,11 @@ jobs:
       # 只检查不修改，格式不合规直接失败
       - name: 4. 代码格式化检查
         run: cargo fmt --all -- --check
+
+      - name: 应用 PostgreSQL 迁移以校验 SQLx 查询
+        run: |
+          cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls
+          sqlx migrate run
 
       # 把所有 clippy 警告当成错误处理
       - name: 5. Clippy 静态代码检查
@@ -93,6 +99,11 @@ jobs:
 
       - name: 4. 安装 cargo-tarpaulin
         uses: taiki-e/install-action@cargo-tarpaulin
+
+      - name: 应用 PostgreSQL 迁移以校验 SQLx 查询
+        run: |
+          cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls
+          sqlx migrate run
 
       # --ignore-tests：只统计业务代码，不把测试代码算入覆盖率
       - name: 5. 计算业务代码测试覆盖率
