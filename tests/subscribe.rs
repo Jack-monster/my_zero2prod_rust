@@ -1,7 +1,7 @@
 mod common;
 
-use sqlx::{Connection, PgConnection};
 use common::{TestApp, assert_status, send_post_json, send_post_raw};
+use sqlx::{Connection, PgConnection};
 use zero2prod::configuration::get_configuration;
 use zero2prod::routes::Subscription;
 
@@ -17,7 +17,15 @@ async fn subscribe_returns_200_for_valid_form_data() {
     let app = TestApp::spawn();
     let configuration = get_configuration().expect("Failed to read configuration");
     let connect_string = configuration.database.connection_string();
-    let _connection = PgConnection::connect(&connect_string).await.expect("Failed to connect to Postgres");
+    let mut connection = PgConnection::connect(&connect_string)
+        .await
+        .expect("Failed to connect to Postgres");
+    let saved = sqlx::query!("SELECT email, name FROM subscription")
+        .fetch_one(&mut connection)
+        .await
+        .expect("Failed to fetch saved subscription");
+    assert_eq!(saved.name, "le guin");
+    assert_eq!(saved.email, "ursula_le_guin@gmail.com");
 
     let response = send_post_json(&app.url("/subscriptions"), &valid_subscription()).await;
 

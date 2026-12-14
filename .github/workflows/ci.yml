@@ -15,6 +15,20 @@ jobs:
   base-checks:
     name: 基础检查（fmt / clippy / test / audit）
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: newsletter
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d newsletter"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - name: 1. 检出项目代码
         uses: actions/checkout@v5
@@ -52,6 +66,20 @@ jobs:
     name: 测试覆盖率统计
     runs-on: ubuntu-latest
     needs: base-checks
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: newsletter
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d newsletter"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - name: 1. 检出项目代码
         uses: actions/checkout@v5
