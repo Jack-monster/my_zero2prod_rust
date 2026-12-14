@@ -1,8 +1,14 @@
 use std::net::TcpListener;
-use zero2prod::run;
+
+use zero2prod::{configuration::get_configuration, startup::run};
 
 #[tokio::main]
-async fn main() -> Result<(), std::io::Error> {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
-    run(listener)?.await
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let settings = get_configuration()?;
+    let listener = TcpListener::bind((
+        settings.application_host.as_str(),
+        settings.application_port,
+    ))?;
+    run(listener)?.await?;
+    Ok(())
 }

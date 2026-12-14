@@ -9,7 +9,7 @@ impl TestApp {
     pub fn spawn() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("Failed to bind random port");
         let port = listener.local_addr().unwrap().port();
-        let server = zero2prod::run(listener).expect("Failed to bind address");
+        let server = zero2prod::startup::run(listener).expect("Failed to bind address");
 
         // 服务跑在独立线程里的 actix System 上，不受测试自身 runtime 影响
         std::thread::spawn(move || {
@@ -36,6 +36,31 @@ pub async fn send_get(url: &str) -> reqwest::Response {
         .send()
         .await
         .expect("Failed to execute request")
+}
+
+/// 用 serde 序列化 body 并发 POST，同时自动带上 `Content-Type: application/json`
+#[allow(dead_code)]
+pub async fn send_post_json<T: serde::Serialize>(url: &str, body: &T) -> reqwest::Response {
+    reqwest::Client::new()
+        .post(url)
+        .json(body)
+        .send()
+        .await
+        .expect("Failed to execute request")
+}
+
+/// 原样发送字符串 body（用于测试非法 JSON、缺失 Content-Type 等场景）
+#[allow(dead_code)]
+pub async fn send_post_raw(
+    url: &str,
+    content_type: Option<&str>,
+    body: &'static str,
+) -> reqwest::Response {
+    let mut request = reqwest::Client::new().post(url).body(body);
+    if let Some(content_type) = content_type {
+        request = request.header("Content-Type", content_type);
+    }
+    request.send().await.expect("Failed to execute request")
 }
 
 #[allow(dead_code)]

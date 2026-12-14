@@ -5,10 +5,24 @@ edition = "2024"
 
 [dependencies]
 actix-web = "4"
+serde = { version = "1", features = ["derive"] }
 tokio = {version = "1", features = ["macros", "rt-multi-thread"]}
+config = { version = "0.15.27", default-features = false, features = ["yaml"] }
+
+[dependencies.sqlx]
+version = "0"
+default-features = false
+features = [
+    "runtime-tokio-rustls",
+    "macros",
+    "postgres",
+    "uuid",
+    "chrono",
+    "migrate"
+]
 
 [dev-dependencies]
-reqwest = "0.13.5"
+reqwest = { version = "0.13.5", features = ["json"] }
 
 # 一个rust crate 只能有一个Lib 其中可以划分多个mod 这个lib如果不显示命名，默认为zero2prod
 # 可以通过workspace 组合多个crate 每个crate 拥有自己的lib 从而组织出一个多lib的大型Rust工程
