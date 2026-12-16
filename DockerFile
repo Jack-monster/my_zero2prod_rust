@@ -1,0 +1,33 @@
+# 构建阶段
+FROM rust:1.100.1-bookworm AS builder
+WORKDIR /app
+RUN sed -i 's|http://deb.debian.org|https://mirrors.ustc.edu.cn|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends lld clang \
+    && rm -rf /var/lib/apt/lists/*
+COPY . .
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/target \
+    SQLX_OFFLINE=true cargo build --release --bin zero2prod \
+    && cp /app/target/release/zero2prod /app/zero2prod-bin
+
+# 运行时阶段
+FROM debian:bookworm-slim AS runtime
+
+WORKDIR /app
+
+# bookworm-slim 不带 ca-certificates，这里必须走 http，否则 apt 无法校验证书
+RUN sed -i 's|http://deb.debian.org|http://mirrors.ustc.edu.cn|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends openssl ca-certificates \
+    && apt-get autoremove -y \
+    && apt-get clean -y \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /app/zero2prod-bin zero2prod
+
+COPY configurations configurations
+COPY migrations migrations
+ENV APP_ENVIRONMENT="production"
+
+ENTRYPOINT ["./zero2prod"]
