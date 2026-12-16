@@ -1,0 +1,61 @@
+# zero2prod 生产部署编排
+# 由 .github/workflows/deploy.yml 通过 scp 同步到服务器 /opt/zero2prod/ 后执行
+name: zero2prod
+
+services:
+  app:
+    image: ghcr.io/jack-monster/my_zero2prod_rust:latest
+    container_name: zero2prod-app
+    restart: unless-stopped
+    environment:
+      # 决定加载 configurations/production.yaml
+      APP_ENVIRONMENT: production
+      # 覆盖 base.yaml 中的数据库配置
+      # 注意：config crate 的前缀分隔符是双下划线，变量名必须是 APP__XXX__YYY
+      # 写成单下划线 APP_DATABASE__HOST 会被前缀匹配直接丢弃
+      APP__DATABASE__HOST: db
+      APP__DATABASE__PORT: "5432"
+      APP__DATABASE__USERNAME: postgres
+      APP__DATABASE__PASSWORD: password
+      APP__DATABASE__DATABASE_NAME: newsletter
+      RUST_LOG: info
+    ports:
+      # 宿主机 8000 端口映射到容器内 8000，避免与服务器上已有的 nginx 80/443 冲突
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db:
+    image: postgres:18
+    container_name: zero2prod-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: newsletter
+      TZ: Asia/Shanghai
+    volumes:
+      # postgres:18 声明的卷是 /var/lib/postgresql，PGDATA 在其下的 18/docker 子目录
+      # 旧版写法 /var/lib/postgresql/data 在 18 上是错的
+      - pgdata:/var/lib/postgresql
+      # 迁移脚本仅在数据卷为空、首次初始化时执行一次
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d newsletter"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pgdata:
