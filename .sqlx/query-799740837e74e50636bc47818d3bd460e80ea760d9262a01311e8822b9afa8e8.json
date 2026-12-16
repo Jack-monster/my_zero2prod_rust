@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO subscription (id, email, name, subscribed_at)\n         VALUES (gen_random_uuid(), $1, $2, now())\n         ON CONFLICT (email) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "799740837e74e50636bc47818d3bd460e80ea760d9262a01311e8822b9afa8e8"
+}

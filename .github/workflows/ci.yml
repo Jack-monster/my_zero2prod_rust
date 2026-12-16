@@ -10,6 +10,8 @@ on:
 env:
   CARGO_TERM_COLOR: always
   DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/newsletter
+  # 编译期查询校验走 .sqlx 离线数据，不再依赖数据库就绪
+  SQLX_OFFLINE: "true"
 
 jobs:
   # 核心检查 Job：格式化、静态检查、单元测试、依赖漏洞扫描
@@ -46,16 +48,21 @@ jobs:
       - name: 4. 代码格式化检查
         run: cargo fmt --all -- --check
 
-      - name: 应用 PostgreSQL 迁移以校验 SQLx 查询
+      # 迁移仍需应用：prepare --check 要连库重新生成元数据，测试运行期也要连库
+      - name: 5. 安装 sqlx-cli 并应用数据库迁移
         run: |
           cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls
           sqlx migrate run
 
+      # 离线数据一旦过期，Docker 构建和 CI 都会失败，这里提前拦下
+      - name: 6. 校验 SQLx 离线数据是否与源码同步
+        run: cargo sqlx prepare --check
+
       # 把所有 clippy 警告当成错误处理
-      - name: 5. Clippy 静态代码检查
+      - name: 7. Clippy 静态代码检查
         run: cargo clippy --all-targets --all-features -- -D warnings
 
-      - name: 6. 运行全部测试
+      - name: 8. 运行全部测试
         run: cargo test --verbose
 #     暂时取消 三方漏洞检查，Web框架 actix-web 最新版本三方依赖有漏洞 无法解决
 #
@@ -100,11 +107,12 @@ jobs:
       - name: 4. 安装 cargo-tarpaulin
         uses: taiki-e/install-action@cargo-tarpaulin
 
-      - name: 应用 PostgreSQL 迁移以校验 SQLx 查询
+      # 迁移仍需应用：tarpaulin 编译走离线数据，但测试运行期要连库
+      - name: 5. 安装 sqlx-cli 并应用数据库迁移
         run: |
           cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features postgres,rustls
           sqlx migrate run
 
       # --ignore-tests：只统计业务代码，不把测试代码算入覆盖率
-      - name: 5. 计算业务代码测试覆盖率
+      - name: 6. 计算业务代码测试覆盖率
         run: cargo tarpaulin --ignore-tests
