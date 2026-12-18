@@ -56,7 +56,7 @@ jobs:
 
       # 离线数据一旦过期，Docker 构建和 CI 都会失败，这里提前拦下
       - name: 6. 校验 SQLx 离线数据是否与源码同步
-        run: cargo sqlx prepare --check
+        run: cargo sqlx prepare --check -- --all-targets
 
       # 把所有 clippy 警告当成错误处理
       - name: 7. Clippy 静态代码检查
